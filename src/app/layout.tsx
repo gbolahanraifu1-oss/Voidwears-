@@ -18,7 +18,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Nav user={session?.user ?? null} />
         <main className="flex-1">{children}</main>
         <footer className="border-t border-void-border mt-24 py-10 text-center text-xs tracking-widest uppercase text-neutral-500">
-          Void Wears &copy; {new Date().getFullYear()} — 3D Studio Drops
+          Void Wears &copy; {new Date().getFullYear()}
         </footer>
         <SupportBubble isAuthenticated={!!session?.user} />
       </body>
