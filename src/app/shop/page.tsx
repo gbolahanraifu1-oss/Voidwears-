@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { ensureDemoCatalog } from '@/lib/ensure-catalog';
 import { ProductCard } from '@/components/ProductCard';
 import { ShopFilters } from '@/components/ShopFilters';
 import { CategorySwitcher } from '@/components/CategorySwitcher';
@@ -18,6 +19,7 @@ export default async function ShopPage({
 }) {
   let products: ShopProduct[] = [];
   try {
+    await ensureDemoCatalog();
     products = await prisma.product.findMany({
       where: {
         isActive: true,
