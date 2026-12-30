@@ -34,11 +34,11 @@ export default async function HomePage() {
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 py-16 sm:py-24 grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
           <div className="animate-in">
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.05] tracking-tight">
-              3D STUDIO
-              <br />
-              DROPS /
-              <br />
-              SPRING 2027
+              QUIET
+            <br />
+            CLOTHES /
+            <br />
+            WORN WELL
             </h1>
             <p className="mt-5 text-sm text-neutral-400 uppercase tracking-widest">
               Men&apos;s Collection — High-Fidelity Garments
