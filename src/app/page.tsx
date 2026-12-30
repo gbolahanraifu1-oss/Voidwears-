@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { ensureDemoCatalog } from '@/lib/ensure-catalog';
 import { prisma } from '@/lib/prisma';
 import { Pill } from '@/components/Pill';
 import { CategorySwitcher } from '@/components/CategorySwitcher';
@@ -10,6 +11,7 @@ export const dynamic = 'force-dynamic';
 
 async function getShowcaseProducts() {
   try {
+    await ensureDemoCatalog();
     return await prisma.product.findMany({
       where: { isActive: true, gender: 'male' },
       include: { colors: { where: { isAvailable: true } } },
@@ -95,9 +97,7 @@ export default async function HomePage() {
         </div>
 
         {products.length === 0 ? (
-          <p className="text-sm text-neutral-500">
-            No products yet — run <code className="text-accent">npm run prisma:seed</code> to load sample drops.
-          </p>
+          <p className="text-sm text-neutral-500">The collection is empty right now.</p>
         ) : (
           <div className="flex gap-4 overflow-x-auto scrollbar-none pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
             {products.map((p) => (
