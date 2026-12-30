@@ -1,0 +1,244 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Gender {
+  male
+  female
+}
+
+enum OrderStatus {
+  awaiting_payment
+  payment_failed
+  pending_vendor_check
+  approved
+  rejected
+  completed
+  refunded
+  partially_refunded
+}
+
+enum OrderItemStatus {
+  pending
+  approved
+  rejected
+}
+
+enum RefundStatus {
+  pending
+  processing
+  refunded
+}
+
+enum TicketType {
+  general
+  restock_request
+  refund
+}
+
+enum TicketStatus {
+  open
+  closed
+  blocked
+}
+
+enum SenderRole {
+  customer
+  admin
+}
+
+model User {
+  id           String   @id @default(cuid())
+  userTag      String   @unique @map("user_tag")
+  name         String
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  phone        String
+  whatsapp     String
+  location     String
+  houseDetails String?  @map("house_details")
+  avatarUrl    String   @map("avatar_url")
+  isAdmin      Boolean  @default(false) @map("is_admin")
+  isBlocked    Boolean  @default(false) @map("is_blocked")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  cartItems      CartItem[]
+  orders         Order[]
+  refunds        Refund[]
+  supportTickets SupportTicket[]
+
+  @@map("users")
+}
+
+model Product {
+  id               String   @id @default(cuid())
+  clothesId        String   @unique @map("clothes_id")
+  name             String
+  price            Int // stored in smallest currency unit (e.g. cents/kobo)
+  details          String?
+  gender           Gender   @default(male)
+  hasColors        Boolean  @default(false) @map("has_colors")
+  hasSizes         Boolean  @default(false) @map("has_sizes")
+  defaultFrontUrl  String   @map("default_front_url")
+  defaultBackUrl   String   @map("default_back_url")
+  stockQty         Int      @default(0) @map("stock_qty")
+  manualOos        Boolean  @default(false) @map("manual_oos")
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  colors         ProductColor[]
+  sizes          ProductSize[]
+  cartItems      CartItem[]
+  orderItems     OrderItem[]
+  supportTickets SupportTicket[]
+
+  @@map("products")
+}
+
+model ProductColor {
+  id            String  @id @default(cuid())
+  productId     String  @map("product_id")
+  colorName     String  @map("color_name")
+  hexCode       String  @map("hex_code")
+  frontImageUrl String? @map("front_image_url")
+  backImageUrl  String? @map("back_image_url")
+  stockQty      Int     @default(0) @map("stock_qty")
+  isAvailable   Boolean @default(true) @map("is_available")
+
+  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@map("product_colors")
+}
+
+model ProductSize {
+  id          String  @id @default(cuid())
+  productId   String  @map("product_id")
+  sizeLabel   String  @map("size_label") // S | M | L | XL
+  isAvailable Boolean @default(true) @map("is_available")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, sizeLabel])
+  @@map("product_sizes")
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  productId String   @map("product_id")
+  colorId   String?  @map("color_id")
+  size      String?
+  quantity  Int      @default(1)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  color   ProductColor? @relation(fields: [colorId], references: [id])
+
+  @@map("cart_items")
+}
+
+model Order {
+  id               String      @id @default(cuid())
+  purchaseId       String      @unique @map("purchase_id")
+  userId           String      @map("user_id")
+  paymentRef       String      @unique @map("payment_ref")
+  paymentProvider  String      @map("payment_provider")
+  totalPaid        Int         @map("total_paid")
+  deliveryLocation String      @map("delivery_location")
+  houseDetails     String?     @map("house_details")
+  phone            String
+  whatsapp         String
+  status           OrderStatus @default(awaiting_payment)
+  deliveryDate     DateTime?   @map("delivery_date")
+  createdAt        DateTime    @default(now()) @map("created_at")
+  updatedAt        DateTime    @updatedAt @map("updated_at")
+
+  user    User        @relation(fields: [userId], references: [id])
+  items   OrderItem[]
+  refunds Refund[]
+  supportTickets SupportTicket[]
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id         String          @id @default(cuid())
+  orderId    String          @map("order_id")
+  productId  String          @map("product_id")
+  colorId    String?         @map("color_id")
+  size       String?
+  quantity   Int
+  unitPrice  Int             @map("unit_price")
+  itemStatus OrderItemStatus @default(pending) @map("item_status")
+
+  order   Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product       @relation(fields: [productId], references: [id])
+  color   ProductColor? @relation(fields: [colorId], references: [id])
+  refunds Refund[]
+
+  @@map("order_items")
+}
+
+model Refund {
+  id                String       @id @default(cuid())
+  orderId           String       @map("order_id")
+  userId            String       @map("user_id")
+  orderItemId       String?      @map("order_item_id")
+  actualPaymentMade Int          @map("actual_payment_made")
+  refundAmountDue   Int          @map("refund_amount_due")
+  reason            String?
+  bankName          String?      @map("bank_name")
+  accountNumber     String?      @map("account_number")
+  accountName       String?      @map("account_name")
+  status            RefundStatus @default(pending)
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @updatedAt @map("updated_at")
+
+  order     Order      @relation(fields: [orderId], references: [id])
+  user      User       @relation(fields: [userId], references: [id])
+  orderItem OrderItem? @relation(fields: [orderItemId], references: [id])
+
+  @@map("refunds")
+}
+
+model SupportTicket {
+  id             String       @id @default(cuid())
+  userId         String       @map("user_id")
+  ticketType     TicketType   @default(general) @map("ticket_type")
+  clothesId      String?      @map("clothes_id")
+  orderId        String?      @map("order_id")
+  status         TicketStatus @default(open)
+  userHasUnread  Boolean      @default(false) @map("user_has_unread")
+  adminHasUnread Boolean      @default(true) @map("admin_has_unread")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  user     User              @relation(fields: [userId], references: [id])
+  product  Product?          @relation(fields: [clothesId], references: [clothesId])
+  order    Order?            @relation(fields: [orderId], references: [id])
+  messages SupportMessage[]
+
+  @@map("support_tickets")
+}
+
+model SupportMessage {
+  id          String     @id @default(cuid())
+  ticketId    String     @map("ticket_id")
+  senderRole  SenderRole @map("sender_role")
+  messageText String     @map("message_text")
+  createdAt   DateTime   @default(now()) @map("created_at")
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@map("support_messages")
+}
