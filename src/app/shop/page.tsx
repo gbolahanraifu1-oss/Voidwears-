@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { ProductCard } from '@/components/ProductCard';
 import { ShopFilters } from '@/components/ShopFilters';
@@ -6,12 +7,16 @@ import { CategorySwitcher } from '@/components/CategorySwitcher';
 
 export const dynamic = 'force-dynamic';
 
+type ShopProduct = Prisma.ProductGetPayload<{
+  include: { colors: true };
+}>;
+
 export default async function ShopPage({
   searchParams,
 }: {
   searchParams: { sort?: string; size?: string; inStock?: string };
 }) {
-  let products: Awaited<ReturnType<typeof prisma.product.findMany>> = [];
+  let products: ShopProduct[] = [];
   try {
     products = await prisma.product.findMany({
       where: {
