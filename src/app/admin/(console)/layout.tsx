@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { headers } from 'next/headers';
 import { Logo } from '@/components/Logo';
 import { requireAdmin } from '@/lib/require-admin';
 import { adminLogout } from '@/actions/admin-auth';
@@ -15,16 +14,7 @@ const NAV_ITEMS = [
   { href: '/admin/support', label: 'Support' },
 ];
 
-export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const pathname = headers().get('x-pathname') ?? '';
-
-  // The login page renders without the authenticated shell — middleware already lets
-  // unauthenticated requests through to it, and already redirects everything else away
-  // when there's no valid admin session, so we only need to skip requireAdmin() here.
-  if (pathname === '/admin/login') {
-    return <>{children}</>;
-  }
-
+export default async function AdminConsoleLayout({ children }: { children: React.ReactNode }) {
   const admin = await requireAdmin();
 
   return (
