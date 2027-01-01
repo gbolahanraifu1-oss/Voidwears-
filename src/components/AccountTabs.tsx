@@ -1,12 +1,11 @@
 'use client';
 
+import { useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Image from 'next/image';
-import Link from 'next/link';
 import { formatPrice } from '@/lib/utils';
 import { Badge } from '@/components/Badge';
 import { ProfileForm } from '@/components/ProfileForm';
-import { useState } from 'react';
 
 interface OrderItemData {
   id: string;
@@ -94,18 +93,17 @@ export function AccountTabs({
     router.push(`\( {pathname}?tab= \){key}`);
   }
 
-  const countFor = (key: string) => {
+  function countFor(key: string) {
     if (key === 'cart') return counts.cart;
     if (key === 'pending') return counts.pending;
     if (key === 'approved') return counts.approved;
     if (key === 'rejected') return counts.rejected;
     if (key === 'refunds') return counts.refunds;
     return 0;
-  };
+  }
 
   return (
     <div className="flex flex-col md:flex-row gap-6 min-h-[60vh]">
-      {/* Mobile top bar */}
       <div className="md:hidden flex items-center justify-between">
         <h1 className="text-xl font-bold">My Account</h1>
         <button
@@ -116,7 +114,6 @@ export function AccountTabs({
         </button>
       </div>
 
-      {/* Sidebar */}
       <aside
         className={`${
           mobileOpen ? 'flex' : 'hidden'
@@ -124,7 +121,14 @@ export function AccountTabs({
       >
         <div className="px-4 py-4 border-b border-void-border flex items-center gap-3">
           <div className="relative w-10 h-10 rounded-full overflow-hidden border border-void-border bg-void-card2">
-            <Image src={user.avatarUrl || '/logo.svg'} alt={user.userTag} fill sizes="40px" className="object-cover" />
+            <Image
+              src={user.avatarUrl || 'https://api.dicebear.com/9.x/adventurer/svg?seed=guest'}
+              alt={user.userTag}
+              fill
+              sizes="40px"
+              className="object-cover"
+              unoptimized={(user.avatarUrl || '').includes('dicebear')}
+            />
           </div>
           <div className="min-w-0">
             <p className="text-sm font-semibold truncate">{user.name}</p>
@@ -156,40 +160,72 @@ export function AccountTabs({
         </nav>
       </aside>
 
-      {/* Content */}
       <div className="flex-1 min-w-0">
         {tab === 'profile' && <ProfileForm user={user} />}
-        {tab === 'pending' && <OrderList orders={pendingOrders} empty="No pending purchases." />}
-        {tab === 'approved' && <OrderList orders={approvedOrders} empty="No approved orders yet." />}
-        {tab === 'rejected' && <OrderList orders={rejectedOrders} empty="No rejected items." />}
-        {tab === 'history' && <OrderList orders={historyOrders} empty="No purchase history yet." />}
+        {tab === 'pending' && (
+          <OrderList orders={pendingOrders} empty="No pending purchases right now." showDeliveryDate={false} />
+        )}
+        {tab === 'approved' && (
+          <OrderList orders={approvedOrders} empty="No approved orders yet." showDeliveryDate />
+        )}
+        {tab === 'rejected' && (
+          <OrderList orders={rejectedOrders} empty="Nothing rejected — good news!" showDeliveryDate={false} />
+        )}
+        {tab === 'history' && (
+          <OrderList orders={historyOrders} empty="No completed purchases yet." showDeliveryDate={false} />
+        )}
         {tab === 'refunds' && <RefundList refunds={refunds} />}
       </div>
     </div>
   );
 }
 
-function StatCard is no longer needed; remove old tab strip.
+function statusTone(status: string): 'accent' | 'neutral' | 'danger' | 'warning' {
+  if (['approved', 'completed'].includes(status)) return 'accent';
+  if (['rejected', 'payment_failed'].includes(status)) return 'danger';
+  if (['refunded', 'partially_refunded'].includes(status)) return 'warning';
+  return 'neutral';
+}
 
-function OrderList({ orders, empty }: { orders: OrderData[]; empty: string }) {
+function OrderList({
+  orders,
+  empty,
+  showDeliveryDate,
+}: {
+  orders: OrderData[];
+  empty: string;
+  showDeliveryDate: boolean;
+}) {
   if (orders.length === 0) {
     return <p className="text-sm text-neutral-500 text-center py-16">{empty}</p>;
   }
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {orders.map((order) => (
         <div key={order.id} className="rounded-2xl border border-void-border bg-void-card p-5">
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
-              <p className="text-xs text-neutral-500">{order.purchaseId}</p>
-              <p className="text-[11px] text-neutral-500">{new Date(order.createdAt).toLocaleString()}</p>
+              <p className="text-sm font-semibold">#{order.purchaseId}</p>
+              <p className="text-[11px] text-neutral-500">{new Date(order.createdAt).toLocaleDateString()}</p>
             </div>
-            <Badge tone="neutral">{order.status}</Badge>
+            <div className="flex items-center gap-3">
+              {showDeliveryDate && order.deliveryDate ? (
+                <span className="text-[11px] text-neutral-400">
+                  Delivery:{' '}
+                  <span className="text-white font-medium">
+                    {new Date(order.deliveryDate).toLocaleDateString()}
+                  </span>
+                </span>
+              ) : null}
+              <Badge tone={statusTone(order.status)}>{order.status.replace(/_/g, ' ')}</Badge>
+            </div>
           </div>
-          <div className="space-y-2">
+
+          <div className="space-y-3">
             {order.items.map((item) => (
               <div key={item.id} className="flex items-center gap-3">
-                <div className="relative w-12 h-12 rounded-lg overflow-hidden border border-void-border bg-void-card2 flex-shrink-0">
+                <div className="relative w-12 h-14 rounded-lg overflow-hidden bg-void-card2 flex-shrink-0">
                   <Image src={item.imageUrl} alt={item.name} fill sizes="48px" className="object-cover" />
                 </div>
                 <div className="flex-1 min-w-0">
@@ -200,10 +236,13 @@ function OrderList({ orders, empty }: { orders: OrderData[]; empty: string }) {
                     {item.size ? ` · Size ${item.size}` : ''} · Qty {item.quantity}
                   </p>
                 </div>
-                <p className="text-xs font-semibold flex-shrink-0">{formatPrice(item.unitPrice * item.quantity)}</p>
+                <p className="text-xs font-semibold flex-shrink-0">
+                  {formatPrice(item.unitPrice * item.quantity)}
+                </p>
               </div>
             ))}
           </div>
+
           <div className="border-t border-void-border mt-4 pt-3 flex items-center justify-between">
             <span className="text-[11px] uppercase tracking-wider text-neutral-400">Total Paid</span>
             <span className="text-sm font-bold">{formatPrice(order.totalPaid)}</span>
@@ -218,13 +257,16 @@ function RefundList({ refunds }: { refunds: RefundData[] }) {
   if (refunds.length === 0) {
     return <p className="text-sm text-neutral-500 text-center py-16">No refunds on file.</p>;
   }
+
   return (
     <div className="space-y-4">
       {refunds.map((r) => (
         <div key={r.id} className="rounded-2xl border border-void-border bg-void-card p-5">
           <div className="flex items-center justify-between mb-3">
             <p className="text-[11px] text-neutral-500">{new Date(r.createdAt).toLocaleDateString()}</p>
-            <Badge tone={r.status === 'refunded' ? 'accent' : r.status === 'processing' ? 'warning' : 'neutral'}>
+            <Badge
+              tone={r.status === 'refunded' ? 'accent' : r.status === 'processing' ? 'warning' : 'neutral'}
+            >
               {r.status}
             </Badge>
           </div>
