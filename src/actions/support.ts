@@ -27,7 +27,12 @@ export async function getOrCreateGeneralTicket() {
     });
   }
 
-  return ticket;
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { avatarUrl: true },
+  });
+
+  return { ...ticket, avatarUrl: user?.avatarUrl ?? null };
 }
 
 export async function createRestockRequestTicket(clothesId: string): Promise<ActionResult> {
@@ -62,7 +67,6 @@ export async function sendCustomerMessage(ticketId: string, messageText: string)
   const ticket = await prisma.supportTicket.findUnique({ where: { id: ticketId } });
   if (!ticket || ticket.userId !== userId) return { error: 'Ticket not found.' };
 
-  // Server-enforced: a blocked chat rejects new messages regardless of what the UI shows.
   if (ticket.status === 'blocked') {
     return { error: 'This conversation has been blocked by support.' };
   }
