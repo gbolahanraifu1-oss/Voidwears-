@@ -27,7 +27,7 @@ export default function AuthPage() {
           setTab('login');
         }
       } else {
-        router.push('/account');
+        router.push('/');
         router.refresh();
       }
     });
@@ -89,7 +89,13 @@ export default function AuthPage() {
                   WhatsApp number is same as phone
                 </label>
                 {!sameAsPhone ? (
-                  <Field label="WhatsApp Number" name="whatsapp" type="tel" required placeholder="+234 801 234 5678" />
+                  <Field
+                    label="WhatsApp Number"
+                    name="whatsapp"
+                    type="tel"
+                    required
+                    placeholder="+234 801 234 5678"
+                  />
                 ) : null}
               </div>
 
