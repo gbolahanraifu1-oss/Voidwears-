@@ -64,7 +64,7 @@ export async function registerUser(formData: FormData): Promise<ActionResult> {
     throw err;
   }
 
-  redirect('/account');
+  redirect('/');
 }
 
 export async function loginUser(formData: FormData): Promise<ActionResult> {
@@ -84,7 +84,7 @@ export async function loginUser(formData: FormData): Promise<ActionResult> {
     throw err;
   }
 
-  redirect('/account');
+  redirect('/');
 }
 
 export async function logoutUser() {
