@@ -38,10 +38,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger, session }) {
       if (user) {
         token.id = (user as any).id;
         token.userTag = (user as any).userTag;
+        token.picture = (user as any).image;
+      }
+      if (trigger === 'update' && session?.image) {
+        token.picture = session.image;
       }
       return token;
     },
@@ -49,6 +53,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (session.user) {
         (session.user as any).id = token.id as string;
         (session.user as any).userTag = token.userTag as string;
+        session.user.image = (token.picture as string) || session.user.image;
       }
       return session;
     },
