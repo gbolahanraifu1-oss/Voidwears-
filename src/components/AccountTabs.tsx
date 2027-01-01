@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { formatPrice } from '@/lib/utils';
 import { Badge } from '@/components/Badge';
 import { ProfileForm } from '@/components/ProfileForm';
+import { useState } from 'react';
 
 interface OrderItemData {
   id: string;
@@ -50,13 +51,14 @@ interface UserData {
   houseDetails: string | null;
 }
 
-const TABS = [
+const NAV = [
   { key: 'profile', label: 'Profile' },
-  { key: 'pending', label: 'Pending Purchases' },
-  { key: 'approved', label: 'Approved Orders' },
-  { key: 'rejected', label: 'Rejected / Unavailable' },
-  { key: 'history', label: 'Purchase History' },
-  { key: 'refunds', label: 'Refund History' },
+  { key: 'cart', label: 'Cart', href: '/cart' },
+  { key: 'pending', label: 'Pending' },
+  { key: 'approved', label: 'Approved' },
+  { key: 'rejected', label: 'Rejected' },
+  { key: 'history', label: 'History' },
+  { key: 'refunds', label: 'Refunds' },
 ] as const;
 
 export function AccountTabs({
@@ -80,122 +82,114 @@ export function AccountTabs({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const tab = activeTab && TABS.some((t) => t.key === activeTab) ? activeTab : 'profile';
+  const tab = activeTab && NAV.some((t) => t.key === activeTab) ? activeTab : 'profile';
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   function setTab(key: string) {
-    router.push(`${pathname}?tab=${key}`);
+    setMobileOpen(false);
+    if (key === 'cart') {
+      router.push('/cart');
+      return;
+    }
+    router.push(`\( {pathname}?tab= \){key}`);
   }
+
+  const countFor = (key: string) => {
+    if (key === 'cart') return counts.cart;
+    if (key === 'pending') return counts.pending;
+    if (key === 'approved') return counts.approved;
+    if (key === 'rejected') return counts.rejected;
+    if (key === 'refunds') return counts.refunds;
+    return 0;
+  };
 
   return (
-    <div>
-      {/* Live status badges */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-8">
-        <StatCard label="Cart" value={counts.cart} href="/cart" />
-        <StatCard label="Pending" value={counts.pending} onClick={() => setTab('pending')} />
-        <StatCard label="Approved" value={counts.approved} onClick={() => setTab('approved')} />
-        <StatCard label="Rejected" value={counts.rejected} onClick={() => setTab('rejected')} />
-        <StatCard label="Refunds" value={counts.refunds} onClick={() => setTab('refunds')} />
+    <div className="flex flex-col md:flex-row gap-6 min-h-[60vh]">
+      {/* Mobile top bar */}
+      <div className="md:hidden flex items-center justify-between">
+        <h1 className="text-xl font-bold">My Account</h1>
+        <button
+          onClick={() => setMobileOpen((v) => !v)}
+          className="rounded-lg border border-void-border px-3 py-2 text-xs uppercase tracking-wider text-neutral-300"
+        >
+          Menu
+        </button>
       </div>
 
-      {/* Tab switcher */}
-      <div className="flex flex-wrap gap-2 mb-8 border-b border-void-border pb-4">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={`rounded-full px-4 py-2 text-xs font-semibold uppercase tracking-wider transition-colors ${
-              tab === t.key ? 'bg-accent/15 border border-accent/30 text-accent' : 'text-neutral-400 hover:text-white'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      {/* Sidebar */}
+      <aside
+        className={`${
+          mobileOpen ? 'flex' : 'hidden'
+        } md:flex w-full md:w-56 flex-shrink-0 flex-col rounded-2xl border border-void-border bg-void-surface overflow-hidden`}
+      >
+        <div className="px-4 py-4 border-b border-void-border flex items-center gap-3">
+          <div className="relative w-10 h-10 rounded-full overflow-hidden border border-void-border bg-void-card2">
+            <Image src={user.avatarUrl || '/logo.svg'} alt={user.userTag} fill sizes="40px" className="object-cover" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold truncate">{user.name}</p>
+            <p className="text-[10px] text-neutral-500 truncate">@{user.userTag}</p>
+          </div>
+        </div>
 
-      {tab === 'profile' ? <ProfileForm user={user} /> : null}
-      {tab === 'pending' ? (
-        <OrderList orders={pendingOrders} empty="No pending purchases right now." showDeliveryDate={false} />
-      ) : null}
-      {tab === 'approved' ? (
-        <OrderList orders={approvedOrders} empty="No approved orders yet." showDeliveryDate />
-      ) : null}
-      {tab === 'rejected' ? (
-        <OrderList orders={rejectedOrders} empty="Nothing rejected — good news!" showDeliveryDate={false} />
-      ) : null}
-      {tab === 'history' ? (
-        <OrderList orders={historyOrders} empty="No completed purchases yet." showDeliveryDate={false} />
-      ) : null}
-      {tab === 'refunds' ? <RefundList refunds={refunds} /> : null}
+        <nav className="flex-1 px-2 py-3 space-y-0.5">
+          {NAV.map((item) => {
+            const active = tab === item.key;
+            const n = countFor(item.key);
+            return (
+              <button
+                key={item.key}
+                onClick={() => setTab(item.key)}
+                className={`w-full flex items-center justify-between rounded-lg px-3 py-2.5 text-sm transition-colors ${
+                  active ? 'bg-accent/15 text-accent' : 'text-neutral-300 hover:bg-void-card hover:text-white'
+                }`}
+              >
+                <span>{item.label}</span>
+                {n > 0 ? (
+                  <span className="text-[10px] font-bold rounded-full bg-void-card2 border border-void-border px-1.5 py-0.5">
+                    {n}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </nav>
+      </aside>
+
+      {/* Content */}
+      <div className="flex-1 min-w-0">
+        {tab === 'profile' && <ProfileForm user={user} />}
+        {tab === 'pending' && <OrderList orders={pendingOrders} empty="No pending purchases." />}
+        {tab === 'approved' && <OrderList orders={approvedOrders} empty="No approved orders yet." />}
+        {tab === 'rejected' && <OrderList orders={rejectedOrders} empty="No rejected items." />}
+        {tab === 'history' && <OrderList orders={historyOrders} empty="No purchase history yet." />}
+        {tab === 'refunds' && <RefundList refunds={refunds} />}
+      </div>
     </div>
   );
 }
 
-function StatCard({
-  label,
-  value,
-  href,
-  onClick,
-}: {
-  label: string;
-  value: number;
-  href?: string;
-  onClick?: () => void;
-}) {
-  const content = (
-    <div className="rounded-xl border border-void-border bg-void-card px-4 py-3 text-center hover:border-neutral-500 transition-colors cursor-pointer">
-      <p className="text-2xl font-bold">{value}</p>
-      <p className="text-[10px] uppercase tracking-wider text-neutral-400 mt-0.5">{label}</p>
-    </div>
-  );
-  if (href) {
-    return <Link href={href}>{content}</Link>;
-  }
-  return <button onClick={onClick} className="w-full text-left">{content}</button>;
-}
+function StatCard is no longer needed; remove old tab strip.
 
-function statusTone(status: string): 'accent' | 'neutral' | 'danger' | 'warning' {
-  if (['approved', 'completed'].includes(status)) return 'accent';
-  if (['rejected', 'payment_failed'].includes(status)) return 'danger';
-  if (['refunded', 'partially_refunded'].includes(status)) return 'warning';
-  return 'neutral';
-}
-
-function OrderList({
-  orders,
-  empty,
-  showDeliveryDate,
-}: {
-  orders: OrderData[];
-  empty: string;
-  showDeliveryDate: boolean;
-}) {
+function OrderList({ orders, empty }: { orders: OrderData[]; empty: string }) {
   if (orders.length === 0) {
     return <p className="text-sm text-neutral-500 text-center py-16">{empty}</p>;
   }
-
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {orders.map((order) => (
         <div key={order.id} className="rounded-2xl border border-void-border bg-void-card p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div className="flex items-center justify-between mb-3">
             <div>
-              <p className="text-sm font-semibold">#{order.purchaseId}</p>
-              <p className="text-[11px] text-neutral-500">{new Date(order.createdAt).toLocaleDateString()}</p>
+              <p className="text-xs text-neutral-500">{order.purchaseId}</p>
+              <p className="text-[11px] text-neutral-500">{new Date(order.createdAt).toLocaleString()}</p>
             </div>
-            <div className="flex items-center gap-3">
-              {showDeliveryDate && order.deliveryDate ? (
-                <span className="text-[11px] text-neutral-400">
-                  Delivery: <span className="text-white font-medium">{new Date(order.deliveryDate).toLocaleDateString()}</span>
-                </span>
-              ) : null}
-              <Badge tone={statusTone(order.status)}>{order.status.replace(/_/g, ' ')}</Badge>
-            </div>
+            <Badge tone="neutral">{order.status}</Badge>
           </div>
-
-          <div className="space-y-3">
+          <div className="space-y-2">
             {order.items.map((item) => (
               <div key={item.id} className="flex items-center gap-3">
-                <div className="relative w-12 h-14 rounded-lg overflow-hidden bg-void-card2 flex-shrink-0">
+                <div className="relative w-12 h-12 rounded-lg overflow-hidden border border-void-border bg-void-card2 flex-shrink-0">
                   <Image src={item.imageUrl} alt={item.name} fill sizes="48px" className="object-cover" />
                 </div>
                 <div className="flex-1 min-w-0">
@@ -210,7 +204,6 @@ function OrderList({
               </div>
             ))}
           </div>
-
           <div className="border-t border-void-border mt-4 pt-3 flex items-center justify-between">
             <span className="text-[11px] uppercase tracking-wider text-neutral-400">Total Paid</span>
             <span className="text-sm font-bold">{formatPrice(order.totalPaid)}</span>
@@ -225,7 +218,6 @@ function RefundList({ refunds }: { refunds: RefundData[] }) {
   if (refunds.length === 0) {
     return <p className="text-sm text-neutral-500 text-center py-16">No refunds on file.</p>;
   }
-
   return (
     <div className="space-y-4">
       {refunds.map((r) => (
