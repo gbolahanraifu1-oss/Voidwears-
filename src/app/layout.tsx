@@ -6,7 +6,7 @@ import { auth } from '@/lib/auth';
 
 export const metadata: Metadata = {
   title: 'VOID WEARS — 3D Studio Drops',
-  description: 'High-fidelity men\u2019s apparel, studio-shot front & back, one drop at a time.',
+  description: 'High-fidelity men’s apparel, studio-shot front & back, one drop at a time.',
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -20,7 +20,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <footer className="border-t border-void-border mt-24 py-10 text-center text-xs tracking-widest uppercase text-neutral-500">
           Void Wears &copy; {new Date().getFullYear()}
         </footer>
-        <SupportBubble isAuthenticated={!!session?.user} />
+        <SupportBubble
+          isAuthenticated={!!session?.user}
+          customerAvatarUrl={session?.user?.image ?? null}
+        />
       </body>
     </html>
   );
