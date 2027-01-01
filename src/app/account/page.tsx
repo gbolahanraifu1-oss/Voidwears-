@@ -60,8 +60,6 @@ export default async function AccountPage({ searchParams }: { searchParams: { ta
 
   return (
     <div className="mx-auto max-w-5xl px-4 sm:px-6 py-10">
-      <h1 className="text-2xl font-bold mb-8">My Account</h1>
-
       <AccountTabs
         activeTab={searchParams.tab}
         user={{
