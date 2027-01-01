@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { Pill } from '@/components/Pill';
@@ -42,7 +42,10 @@ export interface ProductDetailData {
 
 export function ProductViewer({ product }: { product: ProductDetailData }) {
   const router = useRouter();
-  const availableColors = product.colors.filter((c) => c.isAvailable);
+  const availableColors = useMemo(
+    () => product.colors.filter((c) => c.isAvailable),
+    [product.colors]
+  );
 
   const [selectedColorId, setSelectedColorId] = useState<string | null>(
     product.hasColors && availableColors.length > 0 ? availableColors[0].id : null
@@ -67,12 +70,27 @@ export function ProductViewer({ product }: { product: ProductDetailData }) {
   const outOfStock = product.manualOos || liveStock <= 0;
   const stockPercent = Math.max(4, Math.min(100, (liveStock / 20) * 100));
 
+  useEffect(() => {
+    if (liveStock > 0 && quantity > liveStock) {
+      setQuantity(liveStock);
+    } else if (quantity < 1) {
+      setQuantity(1);
+    }
+  }, [liveStock, quantity]);
+
   const needsSize = product.hasSizes && product.sizes.length > 0;
-  const canAddToCart = !outOfStock && (!needsSize || !!selectedSize) && quantity >= 1 && quantity <= liveStock;
+  const canAddToCart =
+    !outOfStock && (!needsSize || !!selectedSize) && quantity >= 1 && quantity <= liveStock;
+
+  function clearFeedback() {
+    if (error) setError('');
+    if (addedMessage) setAddedMessage('');
+  }
 
   function handleQuantityChange(next: number) {
-    const clamped = Math.max(1, Math.min(liveStock || 1, next));
-    setQuantity(clamped);
+    if (liveStock <= 0) return;
+    clearFeedback();
+    setQuantity(Math.max(1, Math.min(liveStock, next)));
   }
 
   function handleAddToCart() {
@@ -86,12 +104,17 @@ export function ProductViewer({ product }: { product: ProductDetailData }) {
         quantity,
       });
 
-      if (result && 'error' in result && result.error === 'AUTH_REQUIRED') {
+      const actionError =
+        result && typeof result === 'object' && 'error' in result
+          ? (result as { error?: unknown }).error
+          : undefined;
+
+      if (actionError === 'AUTH_REQUIRED') {
         router.push('/auth');
         return;
       }
-      if (result && 'error' in result && result.error) {
-        setError(String(result.error));
+      if (actionError) {
+        setError(String(actionError));
         return;
       }
 
@@ -104,7 +127,7 @@ export function ProductViewer({ product }: { product: ProductDetailData }) {
     setError('');
     startTransition(async () => {
       const result = await createRestockRequestTicket(product.clothesId);
-      if (result.error) {
+      if (result?.error) {
         setError(result.error);
       } else {
         setRestockRequested(true);
@@ -126,7 +149,10 @@ export function ProductViewer({ product }: { product: ProductDetailData }) {
         <div className="flip-scene relative w-full aspect-[3/4] overflow-hidden bg-void-card2 rounded-2xl border border-void-border">
           <div className="absolute top-3 right-3 z-10">
             {outOfStock ? (
-              <Badge tone="neutral" className="bg-neutral-700/40 text-neutral-300 border-neutral-600/40">
+              <Badge
+                tone="neutral"
+                className="bg-neutral-700/40 text-neutral-300 border-neutral-600/40"
+              >
                 Out of Stock
               </Badge>
             ) : (
@@ -137,6 +163,13 @@ export function ProductViewer({ product }: { product: ProductDetailData }) {
             className={`flip-card cursor-pointer ${flipped ? 'is-flipped' : ''}`}
             onClick={() => setFlipped((f) => !f)}
             role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setFlipped((f) => !f);
+              }
+            }}
             aria-label="Toggle front and back view"
           >
             <div className="flip-face">
@@ -163,6 +196,7 @@ export function ProductViewer({ product }: { product: ProductDetailData }) {
 
         <div className="flex items-center gap-3 mt-4">
           <button
+            type="button"
             onClick={() => setFlipped(false)}
             className={`relative w-20 aspect-[3/4] rounded-lg overflow-hidden border-2 transition-colors ${
               !flipped ? 'border-accent' : 'border-void-border opacity-70 hover:opacity-100'
@@ -174,6 +208,7 @@ export function ProductViewer({ product }: { product: ProductDetailData }) {
             </span>
           </button>
           <button
+            type="button"
             onClick={() => setFlipped(true)}
             className={`relative w-20 aspect-[3/4] rounded-lg overflow-hidden border-2 transition-colors ${
               flipped ? 'border-accent' : 'border-void-border opacity-70 hover:opacity-100'
@@ -199,8 +234,12 @@ export function ProductViewer({ product }: { product: ProductDetailData }) {
             <div className="flex flex-wrap gap-2">
               {availableColors.map((c) => (
                 <button
+                  type="button"
                   key={c.id}
-                  onClick={() => setSelectedColorId(c.id)}
+                  onClick={() => {
+                    clearFeedback();
+                    setSelectedColorId(c.id);
+                  }}
                   className={`w-8 h-8 rounded-full border-2 transition-transform ${
                     selectedColorId === c.id ? 'border-accent scale-110' : 'border-void-border'
                   }`}
@@ -219,8 +258,12 @@ export function ProductViewer({ product }: { product: ProductDetailData }) {
             <div className="flex flex-wrap gap-2">
               {product.sizes.map((s) => (
                 <button
+                  type="button"
                   key={s.id}
-                  onClick={() => setSelectedSize(s.sizeLabel)}
+                  onClick={() => {
+                    clearFeedback();
+                    setSelectedSize(s.sizeLabel);
+                  }}
                   className={`min-w-[2.75rem] h-10 px-3 rounded-full border text-sm font-medium transition-colors ${
                     selectedSize === s.sizeLabel
                       ? 'border-accent bg-accent/15 text-accent'
@@ -241,7 +284,10 @@ export function ProductViewer({ product }: { product: ProductDetailData }) {
               <p className="text-xs text-neutral-400">{liveStock} left</p>
             </div>
             <div className="h-1.5 rounded-full bg-void-card2 overflow-hidden">
-              <div className="h-full bg-accent rounded-full transition-all" style={{ width: `${stockPercent}%` }} />
+              <div
+                className="h-full bg-accent rounded-full transition-all"
+                style={{ width: `${stockPercent}%` }}
+              />
             </div>
           </div>
         ) : null}
@@ -251,15 +297,19 @@ export function ProductViewer({ product }: { product: ProductDetailData }) {
             <p className="text-xs uppercase tracking-wider text-neutral-400 mb-2">Quantity</p>
             <div className="inline-flex items-center rounded-full border border-void-border overflow-hidden">
               <button
+                type="button"
                 onClick={() => handleQuantityChange(quantity - 1)}
                 className="w-10 h-10 flex items-center justify-center text-lg hover:bg-void-card2 transition-colors"
+                aria-label="Decrease quantity"
               >
                 −
               </button>
               <span className="w-12 text-center text-sm font-semibold">{quantity}</span>
               <button
+                type="button"
                 onClick={() => handleQuantityChange(quantity + 1)}
                 className="w-10 h-10 flex items-center justify-center text-lg hover:bg-void-card2 transition-colors"
+                aria-label="Increase quantity"
               >
                 +
               </button>
@@ -301,7 +351,11 @@ export function ProductViewer({ product }: { product: ProductDetailData }) {
               onClick={handleAddToCart}
               className="w-full sm:w-auto px-8 py-3 text-sm"
             >
-              {needsSize && !selectedSize ? 'Select a Size' : isPending ? 'Adding…' : 'Add to Cart'}
+              {needsSize && !selectedSize
+                ? 'Select a Size'
+                : isPending
+                  ? 'Adding…'
+                  : 'Add to Cart'}
             </Pill>
           )}
         </div>
@@ -309,7 +363,9 @@ export function ProductViewer({ product }: { product: ProductDetailData }) {
         {product.details ? (
           <div className="mt-10 border-t border-void-border pt-6">
             <p className="text-xs uppercase tracking-wider text-neutral-400 mb-2">Description</p>
-            <p className="text-sm text-neutral-300 leading-relaxed whitespace-pre-line">{product.details}</p>
+            <p className="text-sm text-neutral-300 leading-relaxed whitespace-pre-line">
+              {product.details}
+            </p>
           </div>
         ) : null}
       </div>
