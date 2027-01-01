@@ -13,7 +13,13 @@ import { SupportThread, type ThreadMessage } from '@/components/SupportThread';
 
 const POLL_MS = 4000;
 
-export function SupportBubble({ isAuthenticated }: { isAuthenticated: boolean }) {
+export function SupportBubble({
+  isAuthenticated,
+  customerAvatarUrl,
+}: {
+  isAuthenticated: boolean;
+  customerAvatarUrl?: string | null;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
@@ -21,6 +27,7 @@ export function SupportBubble({ isAuthenticated }: { isAuthenticated: boolean })
   const [initialMessages, setInitialMessages] = useState<ThreadMessage[]>([]);
   const [initialStatus, setInitialStatus] = useState('open');
   const [customerSeed, setCustomerSeed] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState<string | null | undefined>(customerAvatarUrl);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -52,6 +59,10 @@ export function SupportBubble({ isAuthenticated }: { isAuthenticated: boolean })
     setCustomerSeed(ticket.userId);
     setTicketId(ticket.id);
     setInitialStatus(ticket.status);
+    // Prefer avatar returned from the ticket helper when available
+    if ((ticket as any).avatarUrl) {
+      setAvatarUrl((ticket as any).avatarUrl);
+    }
     await markTicketReadByUser(ticket.id);
     const result = await getTicketMessages(ticket.id);
     setInitialMessages(result.messages);
@@ -94,6 +105,7 @@ export function SupportBubble({ isAuthenticated }: { isAuthenticated: boolean })
               initialMessages={initialMessages}
               initialStatus={initialStatus}
               customerAvatarSeed={customerSeed}
+              customerAvatarUrl={avatarUrl}
               onSend={sendCustomerMessage}
               heightClassName="h-[420px]"
             />
