@@ -36,7 +36,7 @@ export async function Nav({ user }: { user: NavUser | null }) {
         </nav>
 
         <div className="flex items-center gap-4">
-          <Link href="/cart" className="relative" aria-label="Cart">
+          <Link href={user ? '/cart' : '/auth'} className="relative" aria-label="Cart">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
               <circle cx="9" cy="21" r="1.4" fill="currentColor" stroke="none" />
               <circle cx="18" cy="21" r="1.4" fill="currentColor" stroke="none" />
