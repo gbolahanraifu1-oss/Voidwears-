@@ -79,18 +79,24 @@ export function ProductViewer({ product }: { product: ProductDetailData }) {
     setError('');
     setAddedMessage('');
     startTransition(async () => {
-      try {
-        await addToCart({
-          productId: product.id,
-          colorId: selectedColorId,
-          size: selectedSize,
-          quantity,
-        });
-        setAddedMessage('Added to your cart.');
-        router.refresh();
-      } catch (e: any) {
-        setError(e?.message || 'Could not add to cart. Please sign in first.');
+      const result = await addToCart({
+        productId: product.id,
+        colorId: selectedColorId,
+        size: selectedSize,
+        quantity,
+      });
+
+      if (result && 'error' in result && result.error === 'AUTH_REQUIRED') {
+        router.push('/auth');
+        return;
       }
+      if (result && 'error' in result && result.error) {
+        setError(String(result.error));
+        return;
+      }
+
+      setAddedMessage('Added to your cart.');
+      router.refresh();
     });
   }
 
@@ -108,7 +114,6 @@ export function ProductViewer({ product }: { product: ProductDetailData }) {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
-      {/* Viewer */}
       <div>
         <div className="flex items-center justify-between mb-3">
           <Badge tone="neutral">#{product.clothesId}</Badge>
@@ -135,10 +140,23 @@ export function ProductViewer({ product }: { product: ProductDetailData }) {
             aria-label="Toggle front and back view"
           >
             <div className="flip-face">
-              <Image src={frontSrc} alt={`${product.name} — front`} fill sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" priority />
+              <Image
+                src={frontSrc}
+                alt={`${product.name} — front`}
+                fill
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="object-cover"
+                priority
+              />
             </div>
             <div className="flip-face flip-face-back">
-              <Image src={backSrc} alt={`${product.name} — back`} fill sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
+              <Image
+                src={backSrc}
+                alt={`${product.name} — back`}
+                fill
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="object-cover"
+              />
             </div>
           </div>
         </div>
@@ -150,8 +168,8 @@ export function ProductViewer({ product }: { product: ProductDetailData }) {
               !flipped ? 'border-accent' : 'border-void-border opacity-70 hover:opacity-100'
             }`}
           >
-            <Image src={frontSrc} alt="Front thumbnail" fill sizes="80px" className="object-cover" />
-            <span className="absolute bottom-0 inset-x-0 bg-black/60 text-[9px] uppercase tracking-wider text-center py-0.5">
+            <Image src={frontSrc} alt="Front thumb" fill sizes="80px" className="object-cover" />
+            <span className="absolute bottom-1 left-0 right-0 text-center text-[9px] uppercase tracking-wider bg-black/50 py-0.5">
               Front
             </span>
           </button>
@@ -161,51 +179,56 @@ export function ProductViewer({ product }: { product: ProductDetailData }) {
               flipped ? 'border-accent' : 'border-void-border opacity-70 hover:opacity-100'
             }`}
           >
-            <Image src={backSrc} alt="Back thumbnail" fill sizes="80px" className="object-cover" />
-            <span className="absolute bottom-0 inset-x-0 bg-black/60 text-[9px] uppercase tracking-wider text-center py-0.5">
+            <Image src={backSrc} alt="Back thumb" fill sizes="80px" className="object-cover" />
+            <span className="absolute bottom-1 left-0 right-0 text-center text-[9px] uppercase tracking-wider bg-black/50 py-0.5">
               Back
             </span>
           </button>
         </div>
       </div>
 
-      {/* Details */}
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold">{product.name}</h1>
-        <p className="mt-2 text-xl font-semibold text-accent">{formatPrice(product.price)}</p>
+        <p className="text-xl text-accent font-semibold mt-2">{formatPrice(product.price)}</p>
 
         {product.hasColors && availableColors.length > 0 ? (
           <div className="mt-6">
             <p className="text-xs uppercase tracking-wider text-neutral-400 mb-2">
-              Color{selectedColor ? ` — ${selectedColor.colorName}` : ''}
+              Color — {selectedColor?.colorName ?? ''}
             </p>
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap gap-2">
               {availableColors.map((c) => (
                 <button
                   key={c.id}
-                  onClick={() => {
-                    setSelectedColorId(c.id);
-                    setQuantity(1);
-                  }}
-                  title={c.colorName}
+                  onClick={() => setSelectedColorId(c.id)}
                   className={`w-8 h-8 rounded-full border-2 transition-transform ${
-                    selectedColorId === c.id ? 'border-accent scale-110' : 'border-white/20 hover:scale-105'
+                    selectedColorId === c.id ? 'border-accent scale-110' : 'border-void-border'
                   }`}
                   style={{ backgroundColor: c.hexCode }}
+                  title={c.colorName}
+                  aria-label={c.colorName}
                 />
               ))}
             </div>
           </div>
         ) : null}
 
-        {needsSize ? (
+        {product.hasSizes && product.sizes.length > 0 ? (
           <div className="mt-6">
             <p className="text-xs uppercase tracking-wider text-neutral-400 mb-2">Size</p>
             <div className="flex flex-wrap gap-2">
               {product.sizes.map((s) => (
-                <Pill key={s.id} variant="outline" active={selectedSize === s.sizeLabel} onClick={() => setSelectedSize(s.sizeLabel)}>
+                <button
+                  key={s.id}
+                  onClick={() => setSelectedSize(s.sizeLabel)}
+                  className={`min-w-[2.75rem] h-10 px-3 rounded-full border text-sm font-medium transition-colors ${
+                    selectedSize === s.sizeLabel
+                      ? 'border-accent bg-accent/15 text-accent'
+                      : 'border-void-border text-neutral-300 hover:border-neutral-500'
+                  }`}
+                >
                   {s.sizeLabel}
-                </Pill>
+                </button>
               ))}
             </div>
           </div>
@@ -213,11 +236,11 @@ export function ProductViewer({ product }: { product: ProductDetailData }) {
 
         {!outOfStock ? (
           <div className="mt-6">
-            <div className="flex items-center justify-between text-xs text-neutral-400 mb-1.5">
-              <span className="uppercase tracking-wider">Stock Level</span>
-              <span>{liveStock} left</span>
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-xs uppercase tracking-wider text-neutral-400">Stock Level</p>
+              <p className="text-xs text-neutral-400">{liveStock} left</p>
             </div>
-            <div className="h-1.5 w-full rounded-full bg-void-card2 overflow-hidden">
+            <div className="h-1.5 rounded-full bg-void-card2 overflow-hidden">
               <div className="h-full bg-accent rounded-full transition-all" style={{ width: `${stockPercent}%` }} />
             </div>
           </div>
@@ -245,10 +268,14 @@ export function ProductViewer({ product }: { product: ProductDetailData }) {
         ) : null}
 
         {error ? (
-          <p className="mt-4 text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">{error}</p>
+          <p className="mt-4 text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+            {error}
+          </p>
         ) : null}
         {addedMessage ? (
-          <p className="mt-4 text-xs text-accent bg-accent/10 border border-accent/20 rounded-lg px-3 py-2">{addedMessage}</p>
+          <p className="mt-4 text-xs text-accent bg-accent/10 border border-accent/20 rounded-lg px-3 py-2">
+            {addedMessage}
+          </p>
         ) : null}
 
         <div className="mt-7">
@@ -258,7 +285,12 @@ export function ProductViewer({ product }: { product: ProductDetailData }) {
                 Request Sent — We&apos;ll Notify You
               </Pill>
             ) : (
-              <Pill variant="solid" disabled={isPending} onClick={handleRequestRestock} className="w-full sm:w-auto px-8 py-3 text-sm">
+              <Pill
+                variant="solid"
+                disabled={isPending}
+                onClick={handleRequestRestock}
+                className="w-full sm:w-auto px-8 py-3 text-sm"
+              >
                 Request This Item
               </Pill>
             )
