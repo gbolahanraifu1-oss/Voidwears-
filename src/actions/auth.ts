@@ -84,7 +84,7 @@ export async function loginUser(formData: FormData): Promise<ActionResult> {
     throw err;
   }
 
-  redirect('/');
+  redirect('/account');
 }
 
 export async function logoutUser() {
