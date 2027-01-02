@@ -1,7 +1,6 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import Link from 'next/link';
 import Image from 'next/image';
 import { formatPrice } from '@/lib/utils';
 import { Badge } from '@/components/Badge';
@@ -50,9 +49,8 @@ interface UserData {
   houseDetails: string | null;
 }
 
-const NAV = [
+const TABS = [
   { key: 'profile', label: 'Profile' },
-  { key: 'cart', label: 'Cart', href: '/cart' },
   { key: 'pending', label: 'Pending' },
   { key: 'approved', label: 'Approved' },
   { key: 'rejected', label: 'Rejected' },
@@ -79,103 +77,53 @@ export function AccountTabs({
   historyOrders: OrderData[];
   refunds: RefundData[];
 }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const tab = activeTab && NAV.some((t) => t.key === activeTab) ? activeTab : 'profile';
-  const [mobileOpen, setMobileOpen] = useState(false);
-
-  function setTab(key: string) {
-    setMobileOpen(false);
-    if (key === 'cart') {
-      router.push('/cart');
-      return;
-    }
-    router.push(`\( {pathname}?tab= \){key}`);
-  }
-
-  function countFor(key: string) {
-    if (key === 'cart') return counts.cart;
-    if (key === 'pending') return counts.pending;
-    if (key === 'approved') return counts.approved;
-    if (key === 'rejected') return counts.rejected;
-    if (key === 'refunds') return counts.refunds;
-    return 0;
-  }
+  const tab = activeTab && TABS.some((t) => t.key === activeTab) ? activeTab : 'profile';
 
   return (
-    <div className="flex flex-col md:flex-row gap-6 min-h-[60vh]">
-      <div className="md:hidden flex items-center justify-between">
-        <h1 className="text-xl font-bold">My Account</h1>
-        <button
-          onClick={() => setMobileOpen((v) => !v)}
-          className="rounded-lg border border-void-border px-3 py-2 text-xs uppercase tracking-wider text-neutral-300"
+    <div>
+      <h1 className="text-2xl font-bold mb-6">My Account</h1>
+
+      {/* Simple horizontal tabs — real links, no 404 */}
+      <div className="flex flex-wrap gap-2 mb-8 border-b border-void-border pb-4">
+        {TABS.map((t) => (
+          <Link
+            key={t.key}
+            href={`/account?tab=${t.key}`}
+            className={`rounded-full px-4 py-2 text-xs font-semibold uppercase tracking-wider transition-colors ${
+              tab === t.key
+                ? 'bg-accent/15 border border-accent/30 text-accent'
+                : 'text-neutral-400 hover:text-white border border-transparent'
+            }`}
+          >
+            {t.label}
+            {t.key === 'pending' && counts.pending > 0 ? ` (${counts.pending})` : ''}
+            {t.key === 'approved' && counts.approved > 0 ? ` (${counts.approved})` : ''}
+            {t.key === 'rejected' && counts.rejected > 0 ? ` (${counts.rejected})` : ''}
+            {t.key === 'refunds' && counts.refunds > 0 ? ` (${counts.refunds})` : ''}
+          </Link>
+        ))}
+        <Link
+          href="/cart"
+          className="rounded-full px-4 py-2 text-xs font-semibold uppercase tracking-wider text-neutral-400 hover:text-white border border-transparent"
         >
-          Menu
-        </button>
+          Cart{counts.cart > 0 ? ` (${counts.cart})` : ''}
+        </Link>
       </div>
 
-      <aside
-        className={`${
-          mobileOpen ? 'flex' : 'hidden'
-        } md:flex w-full md:w-56 flex-shrink-0 flex-col rounded-2xl border border-void-border bg-void-surface overflow-hidden`}
-      >
-        <div className="px-4 py-4 border-b border-void-border flex items-center gap-3">
-          <div className="relative w-10 h-10 rounded-full overflow-hidden border border-void-border bg-void-card2">
-            <Image
-              src={user.avatarUrl || 'https://api.dicebear.com/9.x/adventurer/svg?seed=guest'}
-              alt={user.userTag}
-              fill
-              sizes="40px"
-              className="object-cover"
-              unoptimized={(user.avatarUrl || '').includes('dicebear')}
-            />
-          </div>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold truncate">{user.name}</p>
-            <p className="text-[10px] text-neutral-500 truncate">@{user.userTag}</p>
-          </div>
-        </div>
-
-        <nav className="flex-1 px-2 py-3 space-y-0.5">
-          {NAV.map((item) => {
-            const active = tab === item.key;
-            const n = countFor(item.key);
-            return (
-              <button
-                key={item.key}
-                onClick={() => setTab(item.key)}
-                className={`w-full flex items-center justify-between rounded-lg px-3 py-2.5 text-sm transition-colors ${
-                  active ? 'bg-accent/15 text-accent' : 'text-neutral-300 hover:bg-void-card hover:text-white'
-                }`}
-              >
-                <span>{item.label}</span>
-                {n > 0 ? (
-                  <span className="text-[10px] font-bold rounded-full bg-void-card2 border border-void-border px-1.5 py-0.5">
-                    {n}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
-        </nav>
-      </aside>
-
-      <div className="flex-1 min-w-0">
-        {tab === 'profile' && <ProfileForm user={user} />}
-        {tab === 'pending' && (
-          <OrderList orders={pendingOrders} empty="No pending purchases right now." showDeliveryDate={false} />
-        )}
-        {tab === 'approved' && (
-          <OrderList orders={approvedOrders} empty="No approved orders yet." showDeliveryDate />
-        )}
-        {tab === 'rejected' && (
-          <OrderList orders={rejectedOrders} empty="Nothing rejected — good news!" showDeliveryDate={false} />
-        )}
-        {tab === 'history' && (
-          <OrderList orders={historyOrders} empty="No completed purchases yet." showDeliveryDate={false} />
-        )}
-        {tab === 'refunds' && <RefundList refunds={refunds} />}
-      </div>
+      {tab === 'profile' && <ProfileForm user={user} />}
+      {tab === 'pending' && (
+        <OrderList orders={pendingOrders} empty="No pending purchases right now." showDeliveryDate={false} />
+      )}
+      {tab === 'approved' && (
+        <OrderList orders={approvedOrders} empty="No approved orders yet." showDeliveryDate />
+      )}
+      {tab === 'rejected' && (
+        <OrderList orders={rejectedOrders} empty="Nothing rejected — good news!" showDeliveryDate={false} />
+      )}
+      {tab === 'history' && (
+        <OrderList orders={historyOrders} empty="No completed purchases yet." showDeliveryDate={false} />
+      )}
+      {tab === 'refunds' && <RefundList refunds={refunds} />}
     </div>
   );
 }
