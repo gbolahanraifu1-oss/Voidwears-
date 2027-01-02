@@ -140,6 +140,14 @@ export async function reopenTicket(ticketId: string) {
   revalidatePath('/admin/support');
 }
 
+/** Permanently delete a ticket + all its messages (cascade). Gone from admin and user. */
+export async function deleteTicket(ticketId: string) {
+  await requireAdmin();
+  await prisma.supportTicket.delete({ where: { id: ticketId } });
+  revalidatePath('/admin/support');
+  revalidatePath('/support');
+}
+
 export async function getAdminUnreadCount(): Promise<number> {
   const count = await prisma.supportTicket.count({ where: { adminHasUnread: true } });
   return count;
