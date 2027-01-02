@@ -14,24 +14,6 @@ interface NavUser {
   image?: string | null;
 }
 
-const LOGGED_IN_LINKS = [
-  { href: '/account?tab=profile', label: 'Profile' },
-  { href: '/cart', label: 'Cart' },
-  { href: '/account?tab=pending', label: 'Pending' },
-  { href: '/account?tab=approved', label: 'Approved' },
-  { href: '/account?tab=rejected', label: 'Rejected' },
-  { href: '/account?tab=history', label: 'History' },
-  { href: '/account?tab=refunds', label: 'Refunds' },
-  { href: '/support', label: 'Support' },
-  { href: '/shop', label: 'Shop' },
-] as const;
-
-const GUEST_LINKS = [
-  { href: '/auth', label: 'Log In / Sign Up' },
-  { href: '/shop', label: 'Shop' },
-  { href: '/support', label: 'Support' },
-] as const;
-
 export function NavSidebar({ user }: { user: NavUser | null }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
@@ -41,27 +23,20 @@ export function NavSidebar({ user }: { user: NavUser | null }) {
   }, [pathname]);
 
   useEffect(() => {
-    if (open) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+    document.body.style.overflow = open ? 'hidden' : '';
     return () => {
       document.body.style.overflow = '';
     };
   }, [open]);
 
-  const links = user ? LOGGED_IN_LINKS : GUEST_LINKS;
-
   return (
     <>
-      {/* Hamburger / X */}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? 'Close menu' : 'Open menu'}
         aria-expanded={open}
-        className="relative z-[70] w-9 h-9 flex items-center justify-center rounded-lg border border-[#333] bg-[#111] text-white hover:border-[#555] transition-colors"
+        className="relative z-[70] w-9 h-9 flex items-center justify-center rounded-lg border border-[#333] bg-[#111] text-white"
       >
         {open ? (
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -74,7 +49,6 @@ export function NavSidebar({ user }: { user: NavUser | null }) {
         )}
       </button>
 
-      {/* Backdrop */}
       {open ? (
         <div
           className="fixed inset-0 z-[60] bg-black/80"
@@ -83,18 +57,20 @@ export function NavSidebar({ user }: { user: NavUser | null }) {
         />
       ) : null}
 
-      {/* Solid sidebar panel */}
       <aside
-        className={`fixed top-0 right-0 z-[65] h-full w-[min(100vw-2.5rem,18rem)] flex flex-col border-l border-[#222] transition-transform duration-300 ease-out ${
+        className={`fixed top-0 right-0 z-[65] h-[100dvh] w-[18rem] max-w-[85vw] flex flex-col border-l border-[#222] transition-transform duration-300 ease-out ${
           open ? 'translate-x-0' : 'translate-x-full'
         }`}
         style={{ backgroundColor: '#0a0a0a' }}
       >
-        {/* User header */}
-        <div className="px-5 py-5 border-b border-[#222] flex items-center gap-3 flex-shrink-0" style={{ backgroundColor: '#0a0a0a' }}>
+        {/* Header */}
+        <div
+          className="px-5 py-5 border-b border-[#222] flex items-center gap-3"
+          style={{ backgroundColor: '#0a0a0a' }}
+        >
           {user ? (
             <>
-              <div className="relative w-10 h-10 rounded-full overflow-hidden border border-[#333] bg-[#1a1a1a] flex-shrink-0">
+              <div className="relative w-10 h-10 rounded-full overflow-hidden border border-[#333] bg-[#1a1a1a] shrink-0">
                 {user.image ? (
                   <Image
                     src={user.image}
@@ -107,36 +83,84 @@ export function NavSidebar({ user }: { user: NavUser | null }) {
                 ) : null}
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-white truncate">{user.name ?? user.userTag}</p>
-                <p className="text-[10px] text-neutral-400 truncate">@{user.userTag}</p>
+                <p className="text-sm font-semibold truncate" style={{ color: '#ffffff' }}>
+                  {user.name ?? user.userTag}
+                </p>
+                <p className="text-[10px] truncate" style={{ color: '#a3a3a3' }}>
+                  @{user.userTag}
+                </p>
               </div>
             </>
           ) : (
-            <p className="text-sm font-semibold text-white">Guest</p>
+            <p className="text-sm font-semibold" style={{ color: '#ffffff' }}>
+              Guest
+            </p>
           )}
         </div>
 
-        {/* Menu links — always visible white text */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1" style={{ backgroundColor: '#0a0a0a' }}>
-          {links.map((item) => (
-            <Link
-              key={item.href + item.label}
-              href={item.href}
-              onClick={() => setOpen(false)}
-              className="block rounded-lg px-3 py-3 text-sm font-medium text-white hover:bg-[#1a1a1a] transition-colors"
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
+        {/* Links — hard-coded so nothing can collapse/hide them */}
+        <div
+          className="px-3 py-3"
+          style={{
+            backgroundColor: '#0a0a0a',
+            overflowY: 'auto',
+            flex: '1 1 auto',
+            minHeight: '12rem',
+          }}
+        >
+          {user ? (
+            <>
+              <SideLink href="/account?tab=profile" onClick={() => setOpen(false)}>
+                Profile
+              </SideLink>
+              <SideLink href="/cart" onClick={() => setOpen(false)}>
+                Cart
+              </SideLink>
+              <SideLink href="/account?tab=pending" onClick={() => setOpen(false)}>
+                Pending
+              </SideLink>
+              <SideLink href="/account?tab=approved" onClick={() => setOpen(false)}>
+                Approved
+              </SideLink>
+              <SideLink href="/account?tab=rejected" onClick={() => setOpen(false)}>
+                Rejected
+              </SideLink>
+              <SideLink href="/account?tab=history" onClick={() => setOpen(false)}>
+                History
+              </SideLink>
+              <SideLink href="/account?tab=refunds" onClick={() => setOpen(false)}>
+                Refunds
+              </SideLink>
+              <SideLink href="/support" onClick={() => setOpen(false)}>
+                Support
+              </SideLink>
+              <SideLink href="/shop" onClick={() => setOpen(false)}>
+                Shop
+              </SideLink>
+            </>
+          ) : (
+            <>
+              <SideLink href="/auth" onClick={() => setOpen(false)}>
+                Log In / Sign Up
+              </SideLink>
+              <SideLink href="/shop" onClick={() => setOpen(false)}>
+                Shop
+              </SideLink>
+              <SideLink href="/support" onClick={() => setOpen(false)}>
+                Support
+              </SideLink>
+            </>
+          )}
+        </div>
 
         {/* Logout */}
         {user ? (
-          <div className="px-3 py-3 border-t border-[#222] flex-shrink-0" style={{ backgroundColor: '#0a0a0a' }}>
+          <div className="px-3 py-2 border-t border-[#222]" style={{ backgroundColor: '#0a0a0a' }}>
             <form action={logoutUser}>
               <button
                 type="submit"
-                className="w-full text-left rounded-lg px-3 py-3 text-sm font-medium text-red-400 hover:bg-red-500/10 transition-colors"
+                className="w-full text-left rounded-lg px-3 py-3 text-sm font-medium"
+                style={{ color: '#f87171' }}
               >
                 Log Out
               </button>
@@ -144,14 +168,35 @@ export function NavSidebar({ user }: { user: NavUser | null }) {
           </div>
         ) : null}
 
-        {/* Animated Void Wears logo at bottom */}
+        {/* Logo */}
         <div
-          className="px-5 py-5 border-t border-[#222] flex items-center justify-center flex-shrink-0"
+          className="px-5 py-5 border-t border-[#222] flex items-center justify-center"
           style={{ backgroundColor: '#0a0a0a' }}
         >
           <Logo />
         </div>
       </aside>
     </>
+  );
+}
+
+function SideLink({
+  href,
+  onClick,
+  children,
+}: {
+  href: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      onClick={onClick}
+      className="block rounded-lg px-3 py-3 text-sm font-medium"
+      style={{ color: '#ffffff' }}
+    >
+      {children}
+    </Link>
   );
 }
