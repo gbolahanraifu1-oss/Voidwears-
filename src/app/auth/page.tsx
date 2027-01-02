@@ -27,7 +27,8 @@ export default function AuthPage() {
           setTab('login');
         }
       } else {
-        router.push('/');
+        // Signup → account; Login → home
+        router.push(tab === 'signup' ? '/account' : '/');
         router.refresh();
       }
     });
