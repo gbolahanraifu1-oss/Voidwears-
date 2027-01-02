@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { Badge } from '@/components/Badge';
 import { SupportThread, type ThreadMessage } from '@/components/SupportThread';
 import { dicebearAvatarUrl } from '@/lib/utils';
-import { adminReply, closeTicket, blockTicket, reopenTicket } from '@/actions/support';
+import { adminReply, closeTicket, blockTicket, reopenTicket, deleteTicket } from '@/actions/support';
 import { getAdminTicketMessages } from '@/actions/support-read';
 
 export interface AdminTicketSummary {
@@ -202,6 +202,22 @@ export function AdminSupportClient({
                     Reopen
                   </button>
                 ) : null}
+                <button
+                  onClick={() => {
+                    if (!activeTicketId) return;
+                    if (!confirm('Delete this ticket permanently? This cannot be undone.')) return;
+                    startTransition(async () => {
+                      await deleteTicket(activeTicketId);
+                      setActiveTicketId(null);
+                      setActiveMessages([]);
+                      router.refresh();
+                    });
+                  }}
+                  disabled={isPending}
+                  className="rounded-full border border-red-500/60 px-3 py-1.5 text-[10px] uppercase tracking-wider text-red-400 hover:bg-red-500/15 disabled:opacity-40"
+                >
+                  Delete
+                </button>
               </div>
             </div>
             {loadingTicket ? (
