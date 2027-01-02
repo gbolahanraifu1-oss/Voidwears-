@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { Pill } from '@/components/Pill';
 import { SIZE_OPTIONS } from '@/lib/utils';
 import { createOrUpdateProduct, deleteProduct, toggleProductActive } from '@/actions/admin-catalog';
+import { ImageUploadWithBgRemove } from '@/components/admin/ImageUploadWithBgRemove';
 
 export interface ProductFormData {
   id: string;
@@ -112,8 +113,8 @@ export function ProductForm({ product }: { product?: ProductFormData }) {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <ImageField label="Front Image" name="frontImage" currentUrl={product?.defaultFrontUrl} required={!isEdit} />
-        <ImageField label="Back Image" name="backImage" currentUrl={product?.defaultBackUrl} required={!isEdit} />
+        <ImageUploadWithBgRemove label="Front Image" name="frontImage" currentUrl={product?.defaultFrontUrl} required={!isEdit} />
+        <ImageUploadWithBgRemove label="Back Image" name="backImage" currentUrl={product?.defaultBackUrl} required={!isEdit} />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
