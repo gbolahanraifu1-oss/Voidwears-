@@ -2,6 +2,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Logo } from '@/components/Logo';
 import { getCartCount } from '@/actions/cart';
+import { NavSidebar } from '@/components/NavSidebar';
 
 interface NavUser {
   id: string;
@@ -35,7 +36,7 @@ export async function Nav({ user }: { user: NavUser | null }) {
           </Link>
         </nav>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3 sm:gap-4">
           <Link href={user ? '/cart' : '/auth'} className="relative" aria-label="Cart">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
               <circle cx="9" cy="21" r="1.4" fill="currentColor" stroke="none" />
@@ -56,6 +57,9 @@ export async function Nav({ user }: { user: NavUser | null }) {
             </svg>
           </Link>
 
+          {/* Hamburger menu — after search, before profile */}
+          <NavSidebar user={user} />
+
           <Link href={user ? '/account' : '/auth'} className="flex items-center gap-2">
             {user?.image ? (
               <Image
@@ -64,6 +68,7 @@ export async function Nav({ user }: { user: NavUser | null }) {
                 width={28}
                 height={28}
                 className="rounded-full border border-void-border"
+                unoptimized={user.image.includes('dicebear')}
               />
             ) : (
               <div className="w-7 h-7 rounded-full bg-void-card2 border border-void-border" />
