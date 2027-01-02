@@ -1,18 +1,68 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 310" width="1200" height="620">
-  <style>
-    .vw-stroke { fill-opacity: 0; stroke-width: 2.2; stroke-dasharray: 640; stroke-dashoffset: 640; animation: vwDrawStroke 1.6s cubic-bezier(0.22,1,0.36,1) forwards, vwFillIn 0.55s ease 1.15s forwards; }
-.vw-wordmark { opacity: 0; transform: translateY(10px); animation: vwFadeUp 0.7s cubic-bezier(0.22,1,0.36,1) 1.05s forwards; }
-@keyframes vwDrawStroke { to { stroke-dashoffset: 0; } }
-@keyframes vwFillIn { to { fill-opacity: 1; stroke-opacity: 0.15; } }
-@keyframes vwFadeUp { to { opacity: 1; transform: translateY(0); } }
-    .vw-stroke { stroke: #FFFFFF; }
-  </style>
-  <g transform="translate(210, 26)">
-            <path class="vw-stroke" d="M8 14 H44 L72 114 L90 54 L108 114 L136 14 H172 L124 166 H98 L90 132 L82 166 H56 L8 14 Z" fill="#FFFFFF"></path>
-            <path class="vw-accent-el" d="M64 14 H116 L90 68 Z" fill="#090305"></path>
-            <path class="vw-accent-el" d="M77 14 H103 L90 42 Z" fill="#E11D48"></path>
-            <polygon class="vw-accent-el" points="90,104 97,132 90,170 83,132" fill="#090305"></polygon>
-          </g>
-          <text class="vw-wordmark" x="300" y="252" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Arial, sans-serif" font-size="38" font-weight="900" letter-spacing="16">VOIDWEARS</text>
-          <line class="vw-underline" x1="220" y1="276" x2="380" y2="276" stroke="#E11D48" stroke-width="2" stroke-opacity="0.65"></line>
-</svg>
+export function Logo({ className = '' }: { className?: string }) {
+  return (
+    <div className={`flex items-center gap-2.5 ${className}`}>
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 180 180"
+        width={28}
+        height={28}
+        className="h-7 w-7 shrink-0"
+        aria-hidden="true"
+      >
+        <style>{`
+          .vw-stroke {
+            fill-opacity: 0;
+            stroke: #FFFFFF;
+            stroke-width: 2.8;
+            stroke-dasharray: 640;
+            stroke-dashoffset: 640;
+            animation: vwLoop 5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+          }
+          @keyframes vwLoop {
+            0% {
+              stroke-dashoffset: 640;
+              fill-opacity: 0;
+              stroke-opacity: 1;
+            }
+            28% {
+              stroke-dashoffset: 0;
+              fill-opacity: 0;
+              stroke-opacity: 1;
+            }
+            40% {
+              stroke-dashoffset: 0;
+              fill-opacity: 1;
+              stroke-opacity: 0.15;
+            }
+            78% {
+              stroke-dashoffset: 0;
+              fill-opacity: 1;
+              stroke-opacity: 0.15;
+            }
+            92% {
+              stroke-dashoffset: 640;
+              fill-opacity: 0;
+              stroke-opacity: 1;
+            }
+            100% {
+              stroke-dashoffset: 640;
+              fill-opacity: 0;
+              stroke-opacity: 1;
+            }
+          }
+        `}</style>
+        <g>
+          <path
+            className="vw-stroke"
+            d="M8 14 H44 L72 114 L90 54 L108 114 L136 14 H172 L124 166 H98 L90 132 L82 166 H56 L8 14 Z"
+            fill="#FFFFFF"
+          />
+          <path d="M64 14 H116 L90 68 Z" fill="#090305" />
+          <path d="M77 14 H103 L90 42 Z" fill="#E11D48" />
+          <polygon points="90,104 97,132 90,170 83,132" fill="#090305" />
+        </g>
+      </svg>
+      <span className="text-[13px] font-semibold tracking-[0.22em] uppercase">Void Wears</span>
+    </div>
+  );
+}
