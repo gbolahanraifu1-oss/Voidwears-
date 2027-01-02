@@ -1,0 +1,146 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { put } from '@vercel/blob';
+import { verifyAdminSessionToken, ADMIN_COOKIE_NAME } from '@/lib/admin-session';
+
+export const runtime = 'nodejs';
+export const maxDuration = 60;
+
+/**
+ * POST /api/media/remove-bg
+ *
+ * Accepts multipart form-data with field `image` (File).
+ * Optional field `mode`: "auto" | "off"
+ *
+ * Flow:
+ *  1. Auth: admin cookie required
+ *  2. If REMBG_URL is set (your VPS rembg service), forward the image there
+ *  3. Otherwise accept a pre-cutout PNG from the browser fallback and re-encode
+ *  4. Convert to compressed transparent WebP via sharp (if available) or store PNG
+ *  5. Upload to Vercel Blob and return { url }
+ *
+ * VPS rembg expected contract:
+ *   POST REMBG_URL  body: raw image bytes  Content-Type: image/*
+ *   Response: transparent PNG bytes
+ *
+ * Env:
+ *   REMBG_URL            optional e.g. http://your-vps:7000/api/remove
+ *   BLOB_READ_WRITE_TOKEN required for storage
+ */
+
+async function requireAdminFromRequest(req: NextRequest) {
+  const token = req.cookies.get(ADMIN_COOKIE_NAME)?.value;
+  const payload = await verifyAdminSessionToken(token);
+  if (!payload) return null;
+  return payload;
+}
+
+export async function POST(req: NextRequest) {
+  const admin = await requireAdminFromRequest(req);
+  if (!admin) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    return NextResponse.json(
+      { error: 'BLOB_READ_WRITE_TOKEN is not configured' },
+      { status: 503 }
+    );
+  }
+
+  let form: FormData;
+  try {
+    form = await req.formData();
+  } catch {
+    return NextResponse.json({ error: 'Invalid form data' }, { status: 400 });
+  }
+
+  const file = form.get('image') as File | null;
+  if (!file || file.size === 0) {
+    return NextResponse.json({ error: 'No image provided' }, { status: 400 });
+  }
+
+  const mode = String(form.get('mode') || 'auto');
+  if (mode === 'off') {
+    // Pass-through: just store original (no BG removal)
+    try {
+      const buf = Buffer.from(await file.arrayBuffer());
+      const ext = file.name.includes('.') ? file.name.split('.').pop() : 'jpg';
+      const key = `products/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+      const blob = await put(key, buf, {
+        access: 'public',
+        contentType: file.type || 'image/jpeg',
+      });
+      return NextResponse.json({ url: blob.url, mode: 'off' });
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Upload failed';
+      return NextResponse.json({ error: msg }, { status: 500 });
+    }
+  }
+
+  const inputBuffer = Buffer.from(await file.arrayBuffer());
+  let transparentPng: Buffer = inputBuffer;
+
+  // --- Step 1: optional VPS rembg ---
+  const rembgUrl = process.env.REMBG_URL;
+  if (rembgUrl) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 45000);
+      const res = await fetch(rembgUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': file.type || 'image/jpeg',
+          ...(process.env.REMBG_API_KEY ? { Authorization: `Bearer ${process.env.REMBG_API_KEY}` } : {}),
+        },
+        body: inputBuffer,
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+
+      if (!res.ok) {
+        return NextResponse.json(
+          { error: 'VPS rembg failed', status: res.status, fallback: true },
+          { status: 503 }
+        );
+      }
+      transparentPng = Buffer.from(await res.arrayBuffer());
+    } catch {
+      return NextResponse.json(
+        { error: 'VPS rembg timeout or unreachable', fallback: true },
+        { status: 503 }
+      );
+    }
+  }
+  // If no REMBG_URL: assume client already sent a transparent PNG (browser fallback)
+
+  // --- Step 2: sharp → WebP (optional dependency) ---
+  let outBuffer: Buffer = transparentPng;
+  let contentType = 'image/png';
+  let ext = 'png';
+
+  try {
+    // Dynamic import so build succeeds even if sharp isn't installed yet
+    const sharp = (await import('sharp')).default;
+    outBuffer = await sharp(transparentPng)
+      .resize({ width: 1600, height: 2000, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 82, alphaQuality: 90 })
+      .toBuffer();
+    contentType = 'image/webp';
+    ext = 'webp';
+  } catch {
+    // sharp missing or failed — keep PNG
+  }
+
+  // --- Step 3: upload ---
+  try {
+    const key = `products/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+    const blob = await put(key, outBuffer, {
+      access: 'public',
+      contentType,
+    });
+    return NextResponse.json({ url: blob.url, mode: rembgUrl ? 'vps' : 'client' });
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : 'Upload failed';
+    return NextResponse.json({ error: msg }, { status: 500 });
+  }
+}
