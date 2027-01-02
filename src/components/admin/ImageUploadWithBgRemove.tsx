@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 
 type Mode = 'auto' | 'browser' | 'off';
@@ -28,6 +28,7 @@ export function ImageUploadWithBgRemove({
   required?: boolean;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const hiddenInputRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<Mode>('auto');
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -35,9 +36,28 @@ export function ImageUploadWithBgRemove({
   const [error, setError] = useState('');
   const [finalFile, setFinalFile] = useState<File | null>(null);
 
+  useEffect(() => {
+    const input = hiddenInputRef.current;
+    if (!input) return;
+    const dt = new DataTransfer();
+    if (finalFile) {
+      dt.items.add(finalFile);
+    }
+    input.files = dt.files;
+  }, [finalFile]);
+
   async function runBrowserRemoval(file: File): Promise<Blob> {
-    // Dynamic import keeps this heavy package out of the initial admin bundle
-    const { removeBackground } = await import('@imgly/background-removal');
+    if (typeof window === 'undefined') {
+      throw new Error('Background removal can only run in the browser.');
+    }
+
+    // Prevent webpack/Terser from bundling ort.node.min.mjs / ort.webgpu.bundle.min.mjs at build time
+    const dynamicImport = new Function('specifier', 'return import(specifier);') as (
+      specifier: string
+    ) => Promise<{ removeBackground: (src: Blob | File | string) => Promise<Blob> }>;
+
+    const { removeBackground } = await dynamicImport('@imgly/background-removal');
+
     // Slight downscale for mobile CPU safety
     const bitmap = await createImageBitmap(file);
     const maxW = 1280;
@@ -47,9 +67,15 @@ export function ImageUploadWithBgRemove({
     canvas.height = Math.round(bitmap.height * scale);
     const ctx = canvas.getContext('2d')!;
     ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const blob: Blob = await new Promise((res) => canvas.toBlob((b) => res(b!), 'image/png'));
-    const result = await removeBackground(blob);
-    return result as Blob;
+
+    const blob: Blob = await new Promise((resolve, reject) => {
+      canvas.toBlob((b) => {
+        if (b) resolve(b);
+        else reject(new Error('Failed to encode canvas image.'));
+      }, 'image/png');
+    });
+
+    return await removeBackground(blob);
   }
 
   async function processFile(file: File) {
@@ -77,12 +103,8 @@ export function ImageUploadWithBgRemove({
         if (res.ok) {
           const data = await res.json();
           if (data.url) {
-            // Server already stored the cutout — stash URL as a tiny marker file isn't ideal;
-            // re-fetch the blob so the parent form still uploads a File OR we inject hidden URL.
-            // Simpler path: browser shows remote preview; form uses a hidden url field.
             setPreview(data.url);
             setStatus('VPS cutout ready. Accept to use.');
-            // Create a placeholder File so required validation passes; parent action should prefer url if present.
             const remoteBlob = await fetch(data.url).then((r) => r.blob());
             const f = new File([remoteBlob], `${name}.webp`, { type: remoteBlob.type || 'image/webp' });
             setFinalFile(f);
@@ -129,20 +151,6 @@ export function ImageUploadWithBgRemove({
     setError('');
   }
 
-  // Sync final file into a real form input via DataTransfer
-  function syncHiddenInput(file: File | null) {
-    const input = document.getElementById(`hidden-${name}`) as HTMLInputElement | null;
-    if (!input) return;
-    const dt = new DataTransfer();
-    if (file) dt.items.add(file);
-    input.files = dt.files;
-  }
-
-  // Keep hidden input in sync whenever finalFile changes
-  if (typeof window !== 'undefined') {
-    // eslint-disable-next-line react-hooks/rules-of-hooks -- intentional lightweight sync
-  }
-
   return (
     <div className="space-y-2">
       <label className="block text-xs text-neutral-400">{label}</label>
@@ -175,7 +183,6 @@ export function ImageUploadWithBgRemove({
       {/* Dark-background cutout preview */}
       {preview ? (
         <div className="relative w-full aspect-[3/4] max-w-[180px] rounded-lg overflow-hidden border border-void-border bg-[#111]">
-          {/* checkerboard-ish dark so transparency is visible */}
           <div
             className="absolute inset-0 opacity-40"
             style={{
@@ -200,6 +207,7 @@ export function ImageUploadWithBgRemove({
 
       {/* Real form field the server action reads */}
       <input
+        ref={hiddenInputRef}
         id={`hidden-${name}`}
         type="file"
         name={name}
@@ -207,13 +215,6 @@ export function ImageUploadWithBgRemove({
         required={required && !currentUrl && !finalFile}
         className="hidden"
         onChange={() => undefined}
-        ref={(el) => {
-          if (el && finalFile) {
-            const dt = new DataTransfer();
-            dt.items.add(finalFile);
-            el.files = dt.files;
-          }
-        }}
       />
 
       {busy ? <p className="text-[11px] text-accent">Processing…</p> : null}
@@ -225,7 +226,6 @@ export function ImageUploadWithBgRemove({
           <button
             type="button"
             onClick={() => {
-              if (finalFile) syncHiddenInput(finalFile);
               setStatus('Accepted — will upload on Save.');
             }}
             className="rounded-full border border-accent/40 bg-accent/10 px-3 py-1.5 text-[10px] uppercase tracking-wider text-accent"
