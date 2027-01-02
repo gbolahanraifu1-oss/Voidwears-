@@ -13,6 +13,18 @@ const nextConfig = {
     // Avoid blocking production builds on lint warnings; `npm run lint` still works locally.
     ignoreDuringBuilds: true,
   },
+  experimental: {
+    serverComponentsExternalPackages: ['onnxruntime-node', '@imgly/background-removal'],
+  },
+  webpack: (config, { isServer }) => {
+    if (!isServer) {
+      config.resolve.alias = {
+        ...config.resolve.alias,
+        'onnxruntime-node': false,
+      };
+    }
+    return config;
+  },
 };
 
 export default nextConfig;
