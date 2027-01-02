@@ -28,6 +28,12 @@ export function SupportBubble({
   const [initialStatus, setInitialStatus] = useState('open');
   const [customerSeed, setCustomerSeed] = useState('');
   const [avatarUrl, setAvatarUrl] = useState<string | null | undefined>(customerAvatarUrl);
+  const [mounted, setMounted] = useState(false);
+
+  // Ensure bubble only renders after client mount (avoids hydration flash / missing on refresh)
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -55,26 +61,41 @@ export function SupportBubble({
     }
     setOpen(true);
     setUnread(0);
-    const ticket = await getOrCreateGeneralTicket();
-    setCustomerSeed(ticket.userId);
-    setTicketId(ticket.id);
-    setInitialStatus(ticket.status);
-    // Prefer avatar returned from the ticket helper when available
-    if ((ticket as any).avatarUrl) {
-      setAvatarUrl((ticket as any).avatarUrl);
+    try {
+      const ticket = await getOrCreateGeneralTicket();
+      setCustomerSeed(ticket.userId);
+      setTicketId(ticket.id);
+      setInitialStatus(ticket.status);
+      if ((ticket as { avatarUrl?: string | null }).avatarUrl) {
+        setAvatarUrl((ticket as { avatarUrl?: string | null }).avatarUrl);
+      }
+      await markTicketReadByUser(ticket.id);
+      const result = await getTicketMessages(ticket.id);
+      setInitialMessages(result.messages);
+      setInitialStatus(result.status);
+    } catch {
+      /* stay open with loading state */
     }
-    await markTicketReadByUser(ticket.id);
-    const result = await getTicketMessages(ticket.id);
-    setInitialMessages(result.messages);
-    setInitialStatus(result.status);
   }
+
+  if (!mounted) return null;
 
   return (
     <>
+      {/* Fixed with very high z-index so scroll never hides it */}
       <button
+        type="button"
         onClick={handleOpen}
         aria-label="Open support chat"
-        className="fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full bg-accent text-black shadow-glow flex items-center justify-center hover:scale-105 transition-transform"
+        style={{
+          position: 'fixed',
+          bottom: 24,
+          right: 24,
+          zIndex: 9999,
+          width: 56,
+          height: 56,
+        }}
+        className="rounded-full bg-accent text-black shadow-glow flex items-center justify-center hover:scale-105 transition-transform"
       >
         <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
           <path d="M12 2C6.48 2 2 6.03 2 11c0 2.4 1.07 4.57 2.82 6.18L4 22l5.1-1.6c.9.26 1.87.4 2.9.4 5.52 0 10-4.03 10-9S17.52 2 12 2z" />
@@ -87,13 +108,26 @@ export function SupportBubble({
       </button>
 
       {open ? (
-        <div className="fixed bottom-24 right-6 z-50 w-[90vw] max-w-sm bg-void-card border border-void-border rounded-2xl shadow-card flex flex-col overflow-hidden animate-in">
+        <div
+          style={{
+            position: 'fixed',
+            bottom: 96,
+            right: 24,
+            zIndex: 9999,
+            width: 'min(90vw, 24rem)',
+          }}
+          className="bg-void-card border border-void-border rounded-2xl shadow-card flex flex-col overflow-hidden"
+        >
           <div className="flex items-center justify-between px-4 py-3 border-b border-void-border bg-void-surface">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-accent animate-pulse-glow" />
               <p className="text-sm font-semibold">Void Wears Support</p>
             </div>
-            <button onClick={() => setOpen(false)} className="text-neutral-400 hover:text-white text-lg leading-none">
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="text-neutral-400 hover:text-white text-lg leading-none"
+            >
               &times;
             </button>
           </div>
